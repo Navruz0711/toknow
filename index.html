@@ -1,0 +1,524 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>ToKnow</title>
+    <script src="https://telegram.org/js/telegram-web-app.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+        }
+
+        .screen {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100dvh;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+            opacity: 0;
+            pointer-events: none;
+            transform: translateX(40px);
+            transition: opacity 0.3s ease, transform 0.3s ease;
+            will-change: opacity, transform;
+        }
+
+        .screen.active {
+            opacity: 1;
+            pointer-events: all;
+            transform: translateX(0);
+        }
+
+        /* ── SPLASH ── */
+        #screen-splash {
+            background-color: #f6f7f9;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .logo-container {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 12px;
+        }
+
+        .character-icon { width: 65px; height: 65px; object-fit: contain; }
+        .text-logo { width: 160px; height: 50px; object-fit: contain; }
+
+        /* ── ONBOARDING ── */
+        .banner-container {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            align-items: flex-end;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .banner-image {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            object-position: center center;
+            display: block;
+        }
+
+        .content-card {
+            position: absolute;
+            bottom: 0;
+            left: 0;
+            right: 0;
+            z-index: 2;
+            border-top-left-radius: 32px;
+            border-top-right-radius: 32px;
+            padding: 28px 24px;
+            padding-bottom: calc(20px + env(safe-area-inset-bottom, 10px));
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 20px;
+            text-align: center;
+            background: rgba(255, 255, 255, 0.42);
+            backdrop-filter: blur(28px) saturate(160%);
+            -webkit-backdrop-filter: blur(28px) saturate(160%);
+            border-top: 1px solid rgba(255, 255, 255, 0.65);
+            box-shadow: 0 -4px 32px rgba(0, 0, 0, 0.06);
+        }
+
+        .text-group { width: 100%; }
+
+        .ob-title {
+            font-size: 26px;
+            font-weight: 700;
+            color: rgba(23, 24, 29, 1);
+            line-height: 1.3;
+            margin-bottom: 10px;
+        }
+
+        .ob-subtitle {
+            font-size: 16px;
+            font-weight: 400;
+            color: rgba(60, 65, 80, 0.85);
+            line-height: 1.5;
+            padding: 0 8px;
+        }
+
+        .pagination {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .dot {
+            width: 6px;
+            height: 6px;
+            background-color: rgba(0,0,0,0.18);
+            border-radius: 50%;
+            transition: all 0.3s ease;
+        }
+
+        .dot.active {
+            width: 24px;
+            height: 6px;
+            background-color: #7399F0;
+            border-radius: 100px;
+        }
+
+        .ob-btn {
+            width: 100%;
+            background-color: #7399F0;
+            color: #FFFFFF;
+            border: none;
+            padding: 16px;
+            border-radius: 16px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.15s ease, transform 0.1s ease;
+        }
+
+        .ob-btn:active { opacity: 0.8; transform: scale(0.98); }
+
+        #screen-ob1 { background-color: #FCE3C9; }
+        #screen-ob2 { background-color: #FCE3B0; }
+        #screen-ob3 { background-color: #F9D6D6; }
+
+        /* ── CHARACTER SELECT ── */
+        #screen-char {
+            background-color: #F2F4F7;
+            justify-content: space-between; /* elementlar orasidagi bo'sh joy teng taqsimlanadi */
+        }
+
+        .header {
+            flex-shrink: 0;
+            padding: 16px 20px 8px;
+        }
+
+        .back-btn {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            font-size: 16px;
+            color: #5A5A5A;
+            cursor: pointer;
+            background: none;
+            border: none;
+            padding: 4px 0;
+            margin-bottom: 12px;
+        }
+
+        .back-btn svg { width: 18px; height: 18px; }
+
+        .page-title {
+            font-size: 28px;
+            font-weight: 700;
+            color: #1A1A1A;
+        }
+
+        .preview-container {
+            flex: 1 1 0;       /* bo'sh joyni egallaydi — barcha ekranlarda bir xil */
+            min-height: 160px;
+            max-height: 280px; /* juda katta bo'lib ketmasin */
+            margin: 12px 20px 0;
+            border-radius: 20px;
+            overflow: hidden;
+            position: relative;
+            transition: background-color 0.35s ease;
+            background-color: #E8EAF0;
+        }
+
+        .preview-placeholder {
+            font-size: 16px;
+            color: #ABABAB;
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            transition: opacity 0.3s ease;
+            white-space: nowrap;
+            pointer-events: none;
+        }
+
+        .preview-image {
+            position: absolute;
+            bottom: 0;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 90%;
+            height: 90%;           /* 100% dan kichik — pastki bo'shliq qoladi, oyoqlar ko'rinadi */
+            object-fit: contain;
+            object-position: center center;  /* markazda — to'liq ko'rinadi */
+            opacity: 0;
+            transition: opacity 0.3s ease;
+        }
+
+        .preview-image.visible { opacity: 1; }
+
+        .grid-section {
+            flex-shrink: 0;
+            padding: 20px 20px 0;
+        }
+
+        .characters-grid {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 12px;
+        }
+
+        .char-item {
+            aspect-ratio: 1;
+            border-radius: 50%;
+            background: #E0E2E8;
+            cursor: pointer;
+            overflow: hidden;
+            transition: transform 0.15s ease;
+            border: 3px solid transparent;
+        }
+
+        .char-item:active { transform: scale(0.92); }
+        .char-item.selected { border-color: #7399F0; }
+
+        .char-item img {
+            width: 100%;
+            height: 100%;
+            object-fit: cover;
+            object-position: center center;
+            display: block;
+        }
+
+
+        .bottom-section {
+            flex-shrink: 0;
+            padding: 16px 20px;
+            padding-bottom: calc(16px + env(safe-area-inset-bottom, 10px));
+        }
+
+        .action-button {
+            width: 100%;
+            background-color: #7399F0;
+            color: #FFFFFF;
+            border: none;
+            padding: 16px;
+            border-radius: 16px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: opacity 0.2s ease, transform 0.1s ease;
+            opacity: 0.45;
+            pointer-events: none;
+        }
+
+        .action-button.active { opacity: 1; pointer-events: all; }
+        .action-button.active:active { transform: scale(0.98); }
+    </style>
+</head>
+<body>
+
+    <!-- SPLASH -->
+    <div class="screen active" id="screen-splash">
+        <div class="logo-container">
+            <img src="images/fallback-icon.svg" alt="Icon" class="character-icon">
+            <img src="images/toknow.png" alt="ToKnow" class="text-logo">
+        </div>
+    </div>
+
+    <!-- ONBOARDING 1 -->
+    <div class="screen" id="screen-ob1">
+        <div class="banner-container">
+            <img src="images/two-square.svg" alt="Characters" class="banner-image">
+        </div>
+        <div class="content-card">
+            <div class="text-group">
+                <h1 class="ob-title">Добро пожаловать в ToKnow!</h1>
+                <p class="ob-subtitle">Здесь ты сможешь по-настоящему услышать и быть услышанным</p>
+            </div>
+            <div class="pagination">
+                <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            </div>
+            <button class="ob-btn" id="btn-ob1">Окей</button>
+        </div>
+    </div>
+
+    <!-- ONBOARDING 2 -->
+    <div class="screen" id="screen-ob2">
+        <div class="banner-container">
+            <img src="images/star.svg" alt="Star" class="banner-image">
+        </div>
+        <div class="content-card">
+            <div class="text-group">
+                <h1 class="ob-title">Познакомься и почувствуй близость</h1>
+                <p class="ob-subtitle">Вопросы, которые помогают сблизиться и лучше понять друг друга</p>
+            </div>
+            <div class="pagination">
+                <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            </div>
+            <button class="ob-btn" id="btn-ob2">Понятно</button>
+        </div>
+    </div>
+
+    <!-- ONBOARDING 3 -->
+    <div class="screen" id="screen-ob3">
+        <div class="banner-container">
+            <img src="images/heart.svg" alt="Heart" class="banner-image">
+        </div>
+        <div class="content-card">
+            <div class="text-group">
+                <h1 class="ob-title">Откройтесь друг другу по-настоящему</h1>
+                <p class="ob-subtitle">Делитесь историями, мечтами и маленькими радостями</p>
+            </div>
+            <div class="pagination">
+                <span class="dot"></span><span class="dot"></span><span class="dot"></span>
+            </div>
+            <button class="ob-btn" id="btn-ob3">Начать</button>
+        </div>
+    </div>
+
+    <!-- CHARACTER SELECT -->
+    <div class="screen" id="screen-char">
+        <div class="header">
+            <button class="back-btn" id="backBtn">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round">
+                    <polyline points="15 18 9 12 15 6"></polyline>
+                </svg>
+                Назад
+            </button>
+            <h1 class="page-title">Выбор персонажа</h1>
+        </div>
+
+        <div class="preview-container" id="previewContainer">
+            <span class="preview-placeholder" id="placeholder">Выбери персонажа</span>
+            <img src="" alt="" class="preview-image" id="previewImage">
+        </div>
+
+        <div class="grid-section">
+            <div class="characters-grid">
+                <!--
+                    data-bg = preview containerning fon rangi
+                    Har bir personajning asosiy rangiga mos qiymat bering:
+                    Ko'k personaj   → #C8D8F0
+                    Sariq personaj  → #F5EAC0
+                    Yashil personaj → #C8EAD8
+                    Pushti personaj → #F5C8D8
+                    To'q ko'k      → #B8C8E8
+                    Limon           → #E8F0C0
+                    Lavanda         → #DCC8F0
+                    Tarvuz          → #F0C8C8
+                -->
+                <div class="char-item" data-index="0" data-src="images/charr1.svg" data-bg="#D7D8D4">
+                    <img src="images/char1.svg" alt="Character 1">
+                </div>
+                <div class="char-item" data-index="1" data-src="images/charr2.svg" data-bg="#C1CFDC">
+                    <img src="images/char2.svg" alt="Character 2">
+                </div>
+                <div class="char-item" data-index="2" data-src="images/charnone.svg" data-bg="#E8EAF0">
+                    <img src="images/charnone.svg" alt="Character 3">
+                </div>
+                <div class="char-item" data-index="3" data-src="images/charnone.svg" data-bg="#E8EAF0">
+                    <img src="images/charnone.svg" alt="Character 4">
+                </div>
+                <div class="char-item" data-index="4" data-src="images/charnone.svg" data-bg="#E8EAF0">
+                    <img src="images/charnone.svg" alt="Character 5">
+                </div>
+                <div class="char-item" data-index="5" data-src="images/charnone.svg" data-bg="#E8EAF0">
+                    <img src="images/charnone.svg" alt="Character 6">
+                </div>
+                <div class="char-item" data-index="6" data-src="images/charnone.svg" data-bg="#E8EAF0">
+                    <img src="images/charnone.svg" alt="Character 7">
+                </div>
+                <div class="char-item" data-index="7" data-src="images/charnone.svg" data-bg="#E8EAF0">
+                    <img src="images/charnone.svg" alt="Character 8">
+                </div>
+            </div>
+        </div>
+
+
+        <div class="bottom-section">
+            <button class="action-button" id="startBtn">К тёплым беседам</button>
+        </div>
+    </div>
+
+    <script>
+        const tg = window.Telegram.WebApp;
+        tg.expand();
+        tg.ready();
+
+        const OB_SCREENS = ['screen-ob1', 'screen-ob2', 'screen-ob3'];
+        const ALL_SCREENS = ['screen-splash', 'screen-ob1', 'screen-ob2', 'screen-ob3', 'screen-char'];
+        let currentIdx = 0;
+        let isTransitioning = false;
+
+        function updateDots(screenId) {
+            const obIdx = OB_SCREENS.indexOf(screenId);
+            if (obIdx === -1) return;
+            document.querySelectorAll('.content-card .pagination').forEach(pag => {
+                pag.querySelectorAll('.dot').forEach((dot, di) => {
+                    dot.classList.toggle('active', di === obIdx);
+                });
+            });
+        }
+
+        function navigateTo(targetId, direction = 'forward') {
+            if (isTransitioning) return;
+            const targetIdx = ALL_SCREENS.indexOf(targetId);
+            if (targetIdx === -1) return;
+            isTransitioning = true;
+
+            const currentEl = document.getElementById(ALL_SCREENS[currentIdx]);
+            const targetEl = document.getElementById(targetId);
+            const inX = direction === 'forward' ? '40px' : '-40px';
+            const outX = direction === 'forward' ? '-40px' : '40px';
+
+            targetEl.style.cssText = `opacity:0; transform:translateX(${inX}); pointer-events:none; transition:none;`;
+
+            requestAnimationFrame(() => requestAnimationFrame(() => {
+                currentEl.style.transition = 'opacity 0.28s ease, transform 0.28s ease';
+                currentEl.style.opacity = '0';
+                currentEl.style.transform = `translateX(${outX})`;
+
+                targetEl.style.transition = 'opacity 0.28s ease, transform 0.28s ease';
+                targetEl.style.opacity = '1';
+                targetEl.style.transform = 'translateX(0)';
+                targetEl.style.pointerEvents = 'all';
+
+                setTimeout(() => {
+                    currentEl.style.cssText = 'opacity:0; transform:translateX(40px); pointer-events:none; transition:none;';
+                    currentEl.classList.remove('active');
+                    targetEl.style.transition = '';
+                    targetEl.classList.add('active');
+                    currentIdx = targetIdx;
+                    isTransitioning = false;
+                    updateDots(targetId);
+                }, 300);
+            }));
+        }
+
+        setTimeout(() => navigateTo('screen-ob1', 'forward'), 1500);
+
+        let tx = 0, ty = 0;
+        document.addEventListener('touchstart', e => { tx = e.touches[0].clientX; ty = e.touches[0].clientY; }, { passive: true });
+        document.addEventListener('touchend', e => {
+            const dx = e.changedTouches[0].clientX - tx;
+            const dy = e.changedTouches[0].clientY - ty;
+            if (Math.abs(dx) < 50 || Math.abs(dy) > Math.abs(dx)) return;
+            const cur = ALL_SCREENS[currentIdx];
+            if (!OB_SCREENS.includes(cur)) return;
+            const oi = OB_SCREENS.indexOf(cur);
+            if (dx < 0 && oi < 2) { navigateTo(OB_SCREENS[oi + 1], 'forward'); tg.HapticFeedback.impactOccurred('light'); }
+            else if (dx > 0 && oi > 0) { navigateTo(OB_SCREENS[oi - 1], 'back'); tg.HapticFeedback.impactOccurred('light'); }
+        }, { passive: true });
+
+        document.getElementById('btn-ob1').addEventListener('click', () => { tg.HapticFeedback.impactOccurred('light'); navigateTo('screen-ob2', 'forward'); });
+        document.getElementById('btn-ob2').addEventListener('click', () => { tg.HapticFeedback.impactOccurred('light'); navigateTo('screen-ob3', 'forward'); });
+        document.getElementById('btn-ob3').addEventListener('click', () => { tg.HapticFeedback.impactOccurred('light'); navigateTo('screen-char', 'forward'); });
+        document.getElementById('backBtn').addEventListener('click', () => {
+            tg.HapticFeedback.impactOccurred('light');
+            if (currentIdx > 0) navigateTo(ALL_SCREENS[currentIdx - 1], 'back');
+        });
+
+        /* Character select */
+        const previewImage = document.getElementById('previewImage');
+        const placeholder = document.getElementById('placeholder');
+        const previewContainer = document.getElementById('previewContainer');
+        const startBtn = document.getElementById('startBtn');
+        const items = document.querySelectorAll('.char-item');
+        let selectedIndex = null;
+
+        items.forEach(item => {
+            item.addEventListener('click', () => {
+                if (selectedIndex !== null) items[selectedIndex].classList.remove('selected');
+                const idx = parseInt(item.dataset.index);
+                item.classList.add('selected');
+                selectedIndex = idx;
+                previewContainer.style.backgroundColor = item.dataset.bg || '#E8EAF0';
+                placeholder.style.opacity = '0';
+                previewImage.src = item.dataset.src;
+                previewImage.classList.add('visible');
+                startBtn.classList.add('active');
+                tg.HapticFeedback.selectionChanged();
+            });
+        });
+
+        startBtn.addEventListener('click', () => {
+            if (selectedIndex === null) return;
+            tg.HapticFeedback.impactOccurred('medium');
+            console.log('Tanlangan personaj:', selectedIndex);
+        });
+
+        updateDots('screen-ob1');
+    </script>
+</body>
+</html>
